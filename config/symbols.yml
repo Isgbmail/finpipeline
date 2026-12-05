@@ -1,0 +1,11 @@
+symbols:
+  - AAPL
+  - MSFT
+  - TSLA
+  - NVDA
+
+poll_interval_seconds: 10
+
+kafka:
+  bootstrap_servers: localhost:9094
+  topic: prices.raw

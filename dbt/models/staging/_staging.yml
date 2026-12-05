@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_prices
+    description: "Prix dédupliqués sur (symbol, ts_ingestion)."
+    columns:
+      - name: symbol
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AAPL", "MSFT", "TSLA", "NVDA"]
+      - name: price
+        data_tests:
+          - not_null
+      - name: ts_ingestion
+        data_tests:
+          - not_null

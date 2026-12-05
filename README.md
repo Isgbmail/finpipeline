@@ -1,0 +1,117 @@
+# Fin-Pipeline
+
+Plateforme locale d'ingestion de cours, stockage objet, traitements Spark et
+modélisation dbt. Le tableau de bord a été remplacé par une application Angular
+servie par Nginx et alimentée par une API FastAPI en lecture seule.
+
+## Préparer l'environnement local
+
+Dans PowerShell, générez les variables et secrets requis sans afficher leur
+valeur :
+
+```powershell
+.\scripts\initialize-local-secrets.ps1
+```
+
+Le script préserve les valeurs personnalisées existantes et ne renouvelle que
+les variables absentes ou les mots de passe par défaut connus. `.env` est ignoré
+par Git. Gardez-le hors du dépôt.
+
+Si les bases existent déjà, toute rotation d'un mot de passe PostgreSQL doit
+également être appliquée au rôle correspondant dans la base avant le
+redémarrage. Pour le volume Airflow historique, alignez le mot de passe du rôle
+`airflow` sur `AIRFLOW_DB_PASSWORD`. Les comptes Airflow déjà créés peuvent
+également nécessiter une réinitialisation de leur mot de passe. Les volumes
+existants ne sont pas supprimés ni réinitialisés automatiquement.
+
+## Démarrer l'application
+
+L'interface Angular et l'API FastAPI sont lancées avec le socle :
+
+```powershell
+docker compose up --build -d
+```
+
+Accès locaux :
+
+- Tableau de bord : <http://localhost:4200>
+- PostgreSQL : `localhost:5433` (ou `POSTGRES_PORT`)
+- Kafka : `localhost:9094`
+- Console RustFS : <http://localhost:9001>
+- Kafka UI : <http://localhost:8085>
+- Interfaces Spark : <http://localhost:8090> et <http://localhost:8091>
+
+Les ports publiés sont liés à `127.0.0.1`. L'API n'est pas publiée sur l'hôte.
+Elle interroge uniquement `marts.fct_prices_per_minute` via un rôle PostgreSQL
+sans privilèges d'écriture. La période et le nombre de lignes retournées sont
+bornés côté serveur.
+
+Le dashboard propose une comparaison multi-actifs, des plages personnalisées
+sur les 30 derniers jours, une courbe zoomable avec moyenne mobile, des
+indicateurs de rendement et de volatilité, ainsi qu'un historique triable,
+filtrable et exportable en CSV ou en rapport JSON.
+
+Pour alimenter les données, créez le topic Kafka une fois, puis lancez le
+producteur et le consommateur dans deux terminaux PowerShell :
+
+```powershell
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.raw --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+.\load_env.ps1
+python ingestion\producer.py
+```
+
+Dans le second terminal, exécutez aussi `.\load_env.ps1`, puis
+`python ingestion\consumer_to_s3.py`. Chargez ensuite les fichiers JSONL avec
+le DAG Airflow `load_lake_to_warehouse` ou `python ingestion\load_to_postgres.py`.
+Une fois les données brutes chargées, construisez le modèle consulté par le
+dashboard avec `docker compose run --rm dbt build`.
+
+Pour le frontend hors Docker :
+
+```powershell
+Set-Location dashboard\web
+npm ci
+npm start
+```
+
+Angular est alors disponible sur <http://localhost:4200> et utilise le proxy
+local `/api`. Dans un autre terminal, démarrez l'API locale en lui donnant le
+rôle PostgreSQL en lecture seule :
+
+```powershell
+.\load_env.ps1
+$env:POSTGRES_HOST = "localhost"
+$env:POSTGRES_USER = $env:DASHBOARD_DB_USER
+$env:POSTGRES_PASSWORD = $env:DASHBOARD_DB_PASSWORD
+Set-Location dashboard\api
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Le port 4200 doit être libre si le frontend Docker est déjà lancé.
+
+## Lancer Airflow
+
+```powershell
+docker compose -f docker-compose.airflow.yml up --build -d
+```
+
+Airflow est disponible sur <http://localhost:8080>. Le DAG
+`spark_silver_gold` soumet les traitements depuis le conteneur Airflow au
+cluster Spark, puis publie Gold dans `gold.price_bars_1m`. Airflow n'a plus
+accès au socket Docker de l'hôte.
+
+Les DAG sont créés en pause par défaut. Activez-les dans l'interface Airflow
+après le premier démarrage. Les variables de connexion et les secrets requis
+sont générés/complétés dans le fichier local `.env`.
+
+## Vérifications
+
+```powershell
+Set-Location dashboard\web
+npm test -- --watch=false
+npm run build
+Set-Location ..\..
+docker compose config --quiet
+docker compose -f docker-compose.airflow.yml config --quiet
+```

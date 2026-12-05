@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: prices_raw
+        description: "Messages Kafka prices.raw chargés depuis le data lake, sans dédoublonnage."

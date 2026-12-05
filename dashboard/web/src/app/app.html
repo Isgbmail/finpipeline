@@ -1,0 +1,289 @@
+<main class="shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Fin-Pipeline, accueil">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span>FIN<span class="brand-light">PIPELINE</span></span>
+    </a>
+    <div class="topbar-right">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>DONNÉES DE MARCHÉ</span>
+      <button class="button button-secondary" type="button" (click)="refresh()" [disabled]="loading()">
+        {{ loading() ? 'Chargement…' : 'Actualiser' }}
+      </button>
+    </div>
+  </header>
+
+  <section class="intro">
+    <div>
+      <p class="eyebrow">FIN-PIPELINE · ESPACE D’ANALYSE</p>
+      <h1>Vue d’ensemble</h1>
+      <p class="subtitle">Analysez les tendances, comparez vos actifs et explorez les observations du marché.</p>
+    </div>
+    <div class="period-control">
+      <span class="control-label">PÉRIODE RAPIDE</span>
+      <div class="segmented">
+        <button type="button" [class.active]="periodDays() === 1" (click)="setPeriod(1)">1J</button>
+        <button type="button" [class.active]="periodDays() === 7" (click)="setPeriod(7)">7J</button>
+        <button type="button" [class.active]="periodDays() === 30" (click)="setPeriod(30)">30J</button>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) {
+    <section class="notice error" role="alert">
+      <span>{{ error() }}</span>
+      <button class="button button-secondary" type="button" (click)="refresh()">Réessayer</button>
+    </section>
+  }
+
+  <section class="workspace-grid">
+    <aside class="panel controls-panel">
+      <div class="panel-title">
+        <div>
+          <p class="eyebrow">CONFIGURATION</p>
+          <h2>Univers d’analyse</h2>
+        </div>
+        <span class="asset-count">{{ activeSymbols().length }} actifs</span>
+      </div>
+
+      <div class="date-grid">
+        <label class="field">
+          <span>DU</span>
+          <input type="date" [min]="dataStartDate" [max]="endDate()" [value]="startDate()" (change)="onStartDateChange($event)" />
+        </label>
+        <label class="field">
+          <span>AU</span>
+          <input type="date" [min]="startDate()" [max]="dataEndDate" [value]="endDate()" (change)="onEndDateChange($event)" />
+        </label>
+      </div>
+      @if (!dateRangeValid()) {
+        <p class="range-warning">Choisissez une période valide, limitée à 30 jours.</p>
+      }
+
+      <div class="asset-heading">
+        <span class="control-label">ACTIFS COMPARÉS</span>
+        <button class="text-button" type="button" (click)="selectAllSymbols()">Tout sélectionner</button>
+      </div>
+      <div class="asset-list">
+        @for (symbol of availableSymbols(); track symbol) {
+          <label class="asset-option">
+            <input type="checkbox" [checked]="isSymbolSelected(symbol)" (change)="toggleSymbol(symbol, $event)" />
+            <span class="asset-avatar">{{ symbol.slice(0, 1) }}</span>
+            <span class="asset-name">{{ symbol }}</span>
+            <span class="check-mark" aria-hidden="true"></span>
+          </label>
+        } @empty {
+          <span class="muted">Aucun actif disponible.</span>
+        }
+      </div>
+      <div class="control-footer">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>{{ loading() ? 'Synchronisation…' : 'Source PostgreSQL · dbt marts' }}</span>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <section class="metrics" aria-label="Indicateurs clés">
+        <article class="metric-card">
+          <span class="metric-label">DERNIER COURS</span>
+          <strong>{{ formatPrice(latestPrice()) }}</strong>
+          <span class="metric-hint">{{ activeSymbols().length === 1 ? activeSymbols()[0] : 'Vue multi-actifs' }}</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">RENDEMENT MOYEN</span>
+          <strong [class.positive]="(periodChange() ?? 0) >= 0" [class.negative]="(periodChange() ?? 0) < 0">
+            {{ formatChange(periodChange()) }}
+          </strong>
+          <span class="metric-hint">Équipondéré sur la période</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">VOLATILITÉ MOYENNE</span>
+          <strong>{{ averageVolatility() === null ? '—' : (averageVolatility() | number:'1.2-2') + '%' }}</strong>
+          <span class="metric-hint">Écart-type des variations observées</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">OBSERVATIONS</span>
+          <strong>{{ filteredRows().length | number }}</strong>
+          <span class="metric-hint">{{ activeSymbols().length }} actifs dans la sélection</span>
+        </article>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">ANALYSE DE MARCHÉ</p>
+            <h2>Performance comparée</h2>
+            <p class="panel-subtitle">
+              {{ activeSymbols().length > 1 ? 'Base 100 · comparaison relative' : 'Cours de clôture par observation' }}
+            </p>
+          </div>
+          <div class="chart-tools">
+            <label class="toggle-control">
+              <input type="checkbox" [checked]="showMovingAverage()" (change)="showMovingAverage.set($any($event.target).checked)" />
+              <span>Moyenne mobile 20</span>
+            </label>
+            <div class="updated">
+              @if (latestObservation(); as observation) {
+                <span>Dernière donnée {{ observation | date:'dd MMM yyyy, HH:mm':'UTC' }} UTC</span>
+              }
+              @if (lastUpdated(); as updated) {
+                <span>Actualisé {{ updated | date:'HH:mm:ss':'UTC' }} UTC</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        @if (chartSeries().length) {
+          <div class="chart-legend">
+            @for (series of chartSeries(); track series.symbol) {
+              <span><i [style.background]="series.color"></i>{{ series.symbol }}</span>
+            }
+            @if (showMovingAverage()) {
+              <span class="average-legend"><i></i>MM 20</span>
+            }
+          </div>
+          <div class="chart-wrap">
+            <svg viewBox="0 0 900 240" preserveAspectRatio="none"
+              (pointermove)="onChartMove($event)" (pointerleave)="clearChartHover()"
+              role="img" aria-label="Graphique interactif de performance">
+              <line x1="0" y1="20" x2="900" y2="20" class="grid-line" />
+              <line x1="0" y1="70" x2="900" y2="70" class="grid-line" />
+              <line x1="0" y1="120" x2="900" y2="120" class="grid-line" />
+              <line x1="0" y1="170" x2="900" y2="170" class="grid-line" />
+              <line x1="0" y1="220" x2="900" y2="220" class="grid-line" />
+              @for (series of chartSeries(); track series.symbol) {
+                <polyline [attr.points]="series.points" class="chart-line" [attr.stroke]="series.color" />
+                @if (showMovingAverage() && series.averagePoints) {
+                  <polyline [attr.points]="series.averagePoints" class="average-line" [attr.stroke]="series.color" />
+                }
+              }
+              @if (hoverX() !== null) {
+                <line [attr.x1]="hoverX()" y1="0" [attr.x2]="hoverX()" y2="230" class="crosshair" />
+              }
+            </svg>
+          </div>
+          @if (hoverRows().length) {
+            <div class="chart-tooltip">
+              @for (row of hoverRows(); track row.symbol) {
+                <span><b>{{ row.symbol }}</b> {{ formatPrice(row.close_price) }} · {{ formatTime(row.minute_ts) }}</span>
+              }
+            </div>
+          }
+          <div class="chart-axis">
+            <span>{{ formatTime(chartRows()[0].minute_ts) }}</span>
+            <label class="zoom-control">
+              <span>ZOOM</span>
+              <input type="range" min="10" max="100" step="5" [value]="zoomPercent()"
+                (input)="zoomPercent.set(+$any($event.target).value)" />
+              <span>{{ zoomPercent() }}%</span>
+            </label>
+            <span>{{ formatTime(chartRows().at(-1)!.minute_ts) }}</span>
+          </div>
+        } @else if (loading()) {
+          <div class="empty-state">Chargement des observations…</div>
+        } @else {
+          <div class="empty-state">Aucune observation pour les filtres sélectionnés.</div>
+        }
+      </section>
+
+      <section class="panel comparison-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">COMPARAISON</p>
+            <h2>Indicateurs par actif</h2>
+          </div>
+          <span class="table-count">Fenêtre {{ startDate() }} — {{ endDate() }}</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>ACTIF</th><th>DERNIER COURS</th><th>RENDEMENT</th><th>VOLATILITÉ</th><th>MM 20</th><th>OBSERVATIONS</th></tr>
+            </thead>
+            <tbody>
+              @for (stats of selectedStats(); track stats.symbol) {
+                <tr>
+                  <td><span class="symbol-chip">{{ stats.symbol }}</span></td>
+                  <td class="close-price">{{ formatPrice(stats.latest) }}</td>
+                  <td [class.positive]="(stats.change ?? 0) >= 0" [class.negative]="(stats.change ?? 0) < 0">{{ formatChange(stats.change) }}</td>
+                  <td>{{ stats.volatility | number:'1.2-2' }}%</td>
+                  <td>{{ formatPrice(stats.movingAverage) }}</td>
+                  <td>{{ stats.observations | number }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="empty-row">Aucune donnée pour cette période.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="panel-heading table-header">
+          <div>
+            <p class="eyebrow">EXPLORATEUR</p>
+            <h2>Historique des observations</h2>
+          </div>
+          <div class="table-actions">
+            <label class="search-field">
+              <span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Rechercher un actif…" [value]="search()" (input)="onSearchChange($event)" />
+            </label>
+            <button class="button button-secondary" type="button" (click)="downloadCsv()" [disabled]="!sortedRows().length">Exporter CSV</button>
+            <button class="button button-primary" type="button" (click)="downloadReport()" [disabled]="!sortedRows().length">Rapport JSON</button>
+          </div>
+        </div>
+        <div class="table-meta"><span>{{ sortedRows().length | number }} lignes</span><span>Tri : {{ sortKey() }}</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th><button (click)="sortBy('symbol')">ACTIF ↕</button></th>
+                <th><button (click)="sortBy('minute_ts')">HEURE (UTC) ↕</button></th>
+                <th><button (click)="sortBy('open_price')">OUVERTURE ↕</button></th>
+                <th><button (click)="sortBy('close_price')">CLÔTURE ↕</button></th>
+                <th><button (click)="sortBy('max_price')">PLUS HAUT ↕</button></th>
+                <th><button (click)="sortBy('min_price')">PLUS BAS ↕</button></th>
+                <th><button (click)="sortBy('n_ticks')">TICKS ↕</button></th>
+                <th><button (click)="sortBy('pct_change_vs_prev_minute')">VARIATION ↕</button></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of pageRows(); track row.symbol + row.minute_ts) {
+                <tr>
+                  <td><span class="symbol-chip">{{ row.symbol }}</span></td>
+                  <td>{{ formatTime(row.minute_ts) }}</td>
+                  <td>{{ formatPrice(row.open_price) }}</td>
+                  <td class="close-price">{{ formatPrice(row.close_price) }}</td>
+                  <td>{{ formatPrice(row.max_price) }}</td>
+                  <td>{{ formatPrice(row.min_price) }}</td>
+                  <td>{{ row.n_ticks }}</td>
+                  <td [class.positive]="(row.pct_change_vs_prev_minute ?? 0) >= 0"
+                    [class.negative]="(row.pct_change_vs_prev_minute ?? 0) < 0">{{ formatChange(row.pct_change_vs_prev_minute) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="empty-row">Aucune donnée disponible pour ces filtres.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <label class="page-size">Lignes
+            <select [value]="pageSize()" (change)="onPageSizeChange($event)">
+              <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+            </select>
+          </label>
+          <div class="page-controls">
+            <span>Page {{ page() + 1 }} / {{ pageCount() }}</span>
+            <button class="button button-secondary" type="button" (click)="page.set(page() - 1)" [disabled]="page() === 0">Précédent</button>
+            <button class="button button-secondary" type="button" (click)="page.set(page() + 1)" [disabled]="page() + 1 >= pageCount()">Suivant</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <footer>
+    <span>FIN-PIPELINE · ANALYTICS</span>
+    <span>Les indicateurs sont analytiques et ne constituent pas des recommandations d’investissement.</span>
+  </footer>
+</main>

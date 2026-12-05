@@ -1,0 +1,22 @@
+{
+  "data": {
+    "asset": {
+      "id": "af312ddb-d706-428b-b01d-0875ed9266b3",
+      "name": "prices_raw"
+    },
+    "batch_definition": {
+      "id": "85388cfe-2e89-472a-bea6-a78b0bd42de7",
+      "name": "whole_table"
+    },
+    "datasource": {
+      "id": "624d30cb-aeb2-47d2-a886-fc00489c7057",
+      "name": "warehouse"
+    }
+  },
+  "id": "475429d0-2605-422e-846b-fb61fce4028e",
+  "name": "raw_prices_validation",
+  "suite": {
+    "id": "eda79017-8f0f-43b7-a301-cfa8e25a3a4a",
+    "name": "raw_prices_suite"
+  }
+}

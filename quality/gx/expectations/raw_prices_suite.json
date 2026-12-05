@@ -1,0 +1,85 @@
+{
+  "expectations": [
+    {
+      "id": "affe4238-2d79-46b7-b870-84a69b071f2d",
+      "kwargs": {
+        "min_value": 1
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_table_row_count_to_be_between"
+    },
+    {
+      "id": "193716a7-25ea-46d7-9d5d-9c219cba31aa",
+      "kwargs": {
+        "column": "symbol"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "d8aabb5d-8ebd-4a14-9cd8-d3ff0e739845",
+      "kwargs": {
+        "column": "price"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "d991cdd2-16a0-40aa-a369-d8248968a622",
+      "kwargs": {
+        "column": "ts_ingestion"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "029d697c-272b-464f-95d0-0663c554e4ed",
+      "kwargs": {
+        "column": "symbol",
+        "value_set": [
+          "AAPL",
+          "MSFT",
+          "TSLA",
+          "NVDA"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "id": "76e781a5-551d-4051-90b6-6c71067d4ecc",
+      "kwargs": {
+        "column": "price",
+        "max_value": 100000.0,
+        "min_value": 0.0,
+        "strict_min": true
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "6bd87282-99f7-46b6-9cf5-e51dc654afc0",
+      "kwargs": {
+        "column": "currency",
+        "value_set": [
+          "USD"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    }
+  ],
+  "id": "eda79017-8f0f-43b7-a301-cfa8e25a3a4a",
+  "meta": {
+    "great_expectations_version": "1.24.0"
+  },
+  "name": "raw_prices_suite",
+  "notes": null
+}
