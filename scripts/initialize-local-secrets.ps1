@@ -52,6 +52,8 @@ $defaults = [ordered]@{
     S3_ENDPOINT = "localhost:9000"
     KAFKA_BOOTSTRAP_SERVERS = "localhost:9094"
     KAFKA_TOPIC = "prices.raw"
+    KAFKA_SILVER_TOPIC = "prices.silver"
+    KAFKA_GOLD_TOPIC = "prices.gold"
     AIRFLOW_UID = "50000"
     _AIRFLOW_WWW_USER_USERNAME = "admin"
 }

@@ -115,3 +115,19 @@ Set-Location ..\..
 docker compose config --quiet
 docker compose -f docker-compose.airflow.yml config --quiet
 ```
+
+## Flux streaming Bronze / Silver / Gold
+
+Le socle Docker lance aussi trois consommateurs Kafka indépendants. Après `docker compose up --build -d`, créez les topics une fois :
+
+```powershell
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.raw --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.silver --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.gold --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+```
+
+Le producteur envoie les ticks dans `prices.raw`. `consumer-bronze` les conserve en JSONL dans le bucket `bronze`. `consumer-silver` valide et normalise les ticks, les conserve sous `silver/stream/prices/` et les publie sur `prices.silver`. `consumer-gold` agrège les ticks en bougies 1 minute et conserve les mises à jour dans le bucket `gold`, `gold.price_bars_1m_stream` et `prices.gold`.
+
+Les DAGs Airflow restent actifs comme chemin batch : ils continuent à lire le bucket `raw`, calculent les tables batch et publient dans `gold.price_bars_1m`. La Gold streaming est isolée dans `gold.price_bars_1m_stream` pour éviter que les remplacements batch ne suppriment ses données. Les consommateurs ont une sémantique de livraison au moins une fois ; les offsets Kafka ne sont validés qu'après les écritures de couche correspondantes. Le ledger de ticks rend l'agrégation PostgreSQL Gold rejouable.
+
+Pour suivre les services : `docker compose logs -f consumer-bronze consumer-silver consumer-gold`. Le chemin batch existant reste en parallèle du flux streaming.

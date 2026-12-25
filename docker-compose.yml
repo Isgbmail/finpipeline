@@ -30,6 +30,56 @@
     depends_on:
       - kafka
 
+  consumer-bronze:
+    build:
+      context: .
+      dockerfile: docker/ingestion/Dockerfile
+    command: ["python", "-m", "ingestion.consumer_to_bronze"]
+    environment: &streaming-env
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-prices.raw}
+      KAFKA_SILVER_TOPIC: ${KAFKA_SILVER_TOPIC:-prices.silver}
+      KAFKA_GOLD_TOPIC: ${KAFKA_GOLD_TOPIC:-prices.gold}
+      S3_ENDPOINT: rustfs:9000
+      S3_USER: ${S3_USER:?Set S3_USER in .env}
+      S3_PASSWORD: ${S3_PASSWORD:?Set S3_PASSWORD in .env}
+    depends_on:
+      - kafka
+      - rustfs
+    restart: unless-stopped
+
+  consumer-silver:
+    build:
+      context: .
+      dockerfile: docker/ingestion/Dockerfile
+    command: ["python", "-m", "ingestion.consumer_to_silver"]
+    environment: *streaming-env
+    depends_on:
+      - kafka
+      - rustfs
+    restart: unless-stopped
+
+  consumer-gold:
+    build:
+      context: .
+      dockerfile: docker/ingestion/Dockerfile
+    command: ["python", "-m", "ingestion.consumer_to_gold"]
+    environment:
+      <<: *streaming-env
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      kafka:
+        condition: service_started
+      rustfs:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   rustfs:
     image: rustfs/rustfs:latest
     container_name: rustfs
