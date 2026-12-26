@@ -26,6 +26,7 @@ def consumer(topic: str, group: str) -> KafkaConsumer:
     return KafkaConsumer(
         topic,
         bootstrap_servers=env("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094"),
+        api_version=(3, 9, 0),
         group_id=group,
         auto_offset_reset="earliest",
         enable_auto_commit=False,
@@ -36,8 +37,10 @@ def consumer(topic: str, group: str) -> KafkaConsumer:
 def producer() -> KafkaProducer:
     return KafkaProducer(
         bootstrap_servers=env("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094"),
+        api_version=(3, 9, 0),
         acks="all",
         retries=5,
+        key_serializer=lambda key: key.encode("utf-8"),
         value_serializer=lambda value: json.dumps(value).encode("utf-8"),
     )
 

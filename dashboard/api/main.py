@@ -50,6 +50,27 @@ def prices(
     limit: Annotated[int, Query(ge=1, le=5000)] = 1200,
 ) -> dict[str, object]:
     query = """
+        WITH ordered AS (
+            SELECT
+                symbol,
+                bar_ts AS minute_ts,
+                n_ticks,
+                avg_price,
+                low AS min_price,
+                high AS max_price,
+                open AS open_price,
+                close AS close_price,
+                lag(bar_ts) OVER w AS prev_minute_ts,
+                lag(close) OVER w AS prev_close
+            FROM gold.price_bars_1m_stream
+            WINDOW w AS (PARTITION BY symbol ORDER BY bar_ts)
+        ),
+        filtered AS (
+            SELECT *
+            FROM ordered
+            WHERE minute_ts >= now() - (%s * interval '1 day')
+              AND (%s::text IS NULL OR symbol = %s)
+        )
         SELECT
             symbol,
             minute_ts,
@@ -62,16 +83,24 @@ def prices(
             minutes_since_prev,
             pct_change_vs_prev_minute::double precision
                 AS pct_change_vs_prev_minute
-        FROM marts.fct_prices_per_minute
-        WHERE minute_ts >= now() - (%s * interval '1 day')
-          AND (%s::text IS NULL OR symbol = %s)
+        FROM (
+            SELECT
+                *,
+                (extract(epoch FROM (minute_ts - prev_minute_ts)) / 60)::int
+                    AS minutes_since_prev,
+                CASE
+                    WHEN minute_ts - prev_minute_ts = interval '1 minute'
+                    THEN 100 * (close_price - prev_close) / nullif(prev_close, 0)
+                END AS pct_change_vs_prev_minute
+            FROM filtered
+        ) AS calculated
         ORDER BY minute_ts DESC, symbol
         LIMIT %s
     """
     symbols_query = """
         SELECT DISTINCT symbol
-        FROM marts.fct_prices_per_minute
-        WHERE minute_ts >= now() - (%s * interval '1 day')
+        FROM gold.price_bars_1m_stream
+        WHERE bar_ts >= now() - (%s * interval '1 day')
         ORDER BY symbol
     """
 

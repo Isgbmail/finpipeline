@@ -26,7 +26,8 @@ existants ne sont pas supprimés ni réinitialisés automatiquement.
 
 ## Démarrer l'application
 
-L'interface Angular et l'API FastAPI sont lancées avec le socle :
+L'interface Angular, l'API FastAPI et les consommateurs Bronze / Silver / Gold
+du flux streaming sont lancés avec le socle :
 
 ```powershell
 docker compose up --build -d
@@ -41,30 +42,32 @@ Accès locaux :
 - Kafka UI : <http://localhost:8085>
 - Interfaces Spark : <http://localhost:8090> et <http://localhost:8091>
 
-Les ports publiés sont liés à `127.0.0.1`. L'API n'est pas publiée sur l'hôte.
-Elle interroge uniquement `marts.fct_prices_per_minute` via un rôle PostgreSQL
-sans privilèges d'écriture. La période et le nombre de lignes retournées sont
-bornés côté serveur.
+Les ports publiés sont liés à `127.0.0.1`. L'API n'est pas publiée sur l'hôte. Elle interroge uniquement
+`gold.price_bars_1m_stream` via un rôle PostgreSQL sans privilèges d'écriture.
+La période et le nombre de lignes retournées sont bornés côté serveur.
 
 Le dashboard propose une comparaison multi-actifs, des plages personnalisées
 sur les 30 derniers jours, une courbe zoomable avec moyenne mobile, des
 indicateurs de rendement et de volatilité, ainsi qu'un historique triable,
 filtrable et exportable en CSV ou en rapport JSON.
 
-Pour alimenter les données, créez le topic Kafka une fois, puis lancez le
-producteur et le consommateur dans deux terminaux PowerShell :
+Pour alimenter les données, créez les trois topics Kafka une fois, puis lancez
+le producteur local. Les consommateurs Bronze, Silver et Gold sont déjà lancés
+par `docker compose up --build -d`.
 
 ```powershell
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.raw --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.silver --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic prices.gold --bootstrap-server kafka:9092 --partitions 1 --replication-factor 1
 .\load_env.ps1
 python ingestion\producer.py
 ```
 
-Dans le second terminal, exécutez aussi `.\load_env.ps1`, puis
-`python ingestion\consumer_to_s3.py`. Chargez ensuite les fichiers JSONL avec
-le DAG Airflow `load_lake_to_warehouse` ou `python ingestion\load_to_postgres.py`.
-Une fois les données brutes chargées, construisez le modèle consulté par le
-dashboard avec `docker compose run --rm dbt build`.
+Laissez le producteur ouvert. Les consommateurs mettent à jour
+`gold.price_bars_1m_stream`, que l'API lit pour le dashboard. Pour alimenter
+également le chemin batch historique, utilisez les DAGs Airflow
+`load_lake_to_warehouse` et `spark_silver_gold`, puis lancez dbt avec
+`docker compose run --rm dbt build`.
 
 Pour le frontend hors Docker :
 

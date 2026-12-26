@@ -35,4 +35,8 @@ GRANT USAGE ON SCHEMA marts TO :"dashboard_user";
 GRANT SELECT ON ALL TABLES IN SCHEMA marts TO :"dashboard_user";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"postgres_user" IN SCHEMA marts
     GRANT SELECT ON TABLES TO :"dashboard_user";
+GRANT USAGE ON SCHEMA gold TO :"dashboard_user";
+GRANT SELECT ON ALL TABLES IN SCHEMA gold TO :"dashboard_user";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"postgres_user" IN SCHEMA gold
+    GRANT SELECT ON TABLES TO :"dashboard_user";
 SQL

@@ -81,8 +81,9 @@
     restart: unless-stopped
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7
     container_name: rustfs
+    user: "0:0"
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"

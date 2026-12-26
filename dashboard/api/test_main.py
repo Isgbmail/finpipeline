@@ -53,6 +53,12 @@ class DashboardApiTests(unittest.TestCase):
         self.assertEqual(response.json()["rows"][0]["symbol"], "AAPL")
         self.assertEqual(response.json()["symbols"], ["AAPL", "MSFT"])
         self.assertEqual(cursor.execute.call_count, 2)
+        symbols_query = cursor.execute.call_args_list[0].args[0]
+        prices_query = cursor.execute.call_args_list[1].args[0]
+        self.assertIn("FROM gold.price_bars_1m_stream", symbols_query)
+        self.assertIn("WHERE bar_ts >=", symbols_query)
+        self.assertIn("FROM gold.price_bars_1m_stream", prices_query)
+        self.assertIn("bar_ts AS minute_ts", prices_query)
         self.assertEqual(cursor.execute.call_args.args[1], (7, "AAPL", "AAPL", 100))
 
     def test_prices_reject_unbounded_limits(self) -> None:
